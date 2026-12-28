@@ -35,7 +35,7 @@ export const RIGS = {
     deform(x, y, t, e, L) { const u = (x - L.head) / (L.tail - L.head); return [x + S(t * 5 - u * 7 + 1.5) * 9 * e, y + S(t * 5 - u * 7) * (10 + 26 * Math.max(0, u)) * e]; },
     motion: (t, e) => ({ dx: S(t * .9) * 55 * e, dy: S(t * 1.4) * 10 * e }) },
 };
-export const FREE_RIGS = [['dance', 'Dance'], ['hop', 'Hop'], ['fly', 'Fly'], ['swim', 'Swim'], ['sway', 'Sway']];
+export const FREE_RIGS = ['dance', 'hop', 'fly', 'swim', 'sway'];
 
 const PAD = 130, VW = 720 + PAD * 2, VH = 900 + PAD * 2, NX = 36, NY = 45;
 export class Puppeteer { // bends a cut-out drawing with a WebGL mesh

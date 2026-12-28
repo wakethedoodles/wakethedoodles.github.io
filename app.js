@@ -3,6 +3,8 @@ import { findPage, flatten, whiten, cutout } from './vision.js';
 import { RIGS, FREE_RIGS, Puppeteer } from './rigs.js';
 import { BOOK_URL } from './config.js';
 
+const X = window.DOODLE_TEXT, T = X.ui, fill = (t, v) => t.replace(/\{(\w)\}/g, (_, k) => v[k]); // the words come from i18n/<language>.js
+const nameOf = id => id === FREE_ID ? T.own : id > 40 ? X.worlds[id - 41] : X.names[id - 1];
 const $ = id => document.getElementById(id), stage = $('stage'), ctx = stage.getContext('2d'), video = $('video'), marks = $('marks');
 const puppeteer = new Puppeteer(), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let W = 0, H = 0, dpr = 1, screen = 'home', pups = [], room = false, t0 = performance.now(), look = null, recording = null;
@@ -83,7 +85,7 @@ function place() {
   const side = screen === 'play' && W > H && H <= 560; // tools sit beside the doodle on a sideways phone
   if (n === 1) { pups[0].x = side ? (W - 340) / 2 : W / 2; pups[0].y = H * (screen === 'home' ? .47 : .45); return; }
   const cols = W > H ? Math.ceil(n / 2) : n > 4 ? 3 : 2, rows = Math.ceil(n / cols), top = 90, h = H - 90 - (side ? 20 : 200), w = side ? W - 340 : W;
-  partyFit = Math.min(w / cols / 760, h / rows / 760);
+  partyFit = Math.min(w / cols / 880, h / rows / 800);
   pups.forEach((p, i) => { const r = Math.floor(i / cols), c = i % cols, inRow = r === rows - 1 ? n - cols * r : cols; p.x = w * (c + .5) / inRow; p.y = top + h * (r + .5) / rows; });
 }
 function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; for (const c of [stage, marks]) { c.width = W * dpr; c.height = H * dpr; } place(); }
@@ -110,8 +112,8 @@ async function home() { clearPups(); const p = await demoPup([1, 26, 31, 21, 14,
 function wakeUp() { if (pups[0]?.woken) return; audio(); yawn(); pups.forEach((p, i) => { p.woken = true; setTimeout(() => p.jump = 1, 750 + i * 90); }); if (screen !== 'play') return; $('hint').textContent = ''; setTimeout(() => { if (screen === 'play') { $('tools').hidden = false; music(pups[0].d.world); } }, 1300); }
 function show(list, asleep = true) {
   pups = list; go('play'); place(); const one = list.length === 1;
-  $('name').textContent = one ? list[0].d.name : 'Doodle party'; $('tools').hidden = true; $('hint').textContent = asleep ? 'Tap to wake it up!' : ''; $('party').hidden = !one;
-  const free = one && list[0].id === FREE_ID; $('moves').hidden = !free; $('moves').replaceChildren(...(free ? FREE_RIGS.map(([k, n]) => { const b = document.createElement('button'); b.className = 'tool'; b.style.minHeight = '54px'; b.textContent = n; b.setAttribute('aria-pressed', list[0].d.rig === k); b.onclick = () => { list[0].d = { ...list[0].d, rig: k }; list[0].t = 0; [...$('moves').children].forEach(x => x.setAttribute('aria-pressed', x === b)); if (list[0].rec) { list[0].rec.rig = k; saveDoodle(list[0].rec); } }; return b; }) : []));
+  $('name').textContent = one ? nameOf(list[0].id) : T.ptitle; $('tools').hidden = true; $('hint').textContent = asleep ? T.tap : ''; $('party').hidden = !one;
+  const free = one && list[0].id === FREE_ID; $('moves').hidden = !free; $('moves').replaceChildren(...(free ? FREE_RIGS.map((k, i) => { const b = document.createElement('button'); b.className = 'tool'; b.style.minHeight = '54px'; b.textContent = T.moves[i]; b.setAttribute('aria-pressed', list[0].d.rig === k); b.onclick = () => { list[0].d = { ...list[0].d, rig: k }; list[0].t = 0; [...$('moves').children].forEach(x => x.setAttribute('aria-pressed', x === b)); if (list[0].rec) { list[0].rec.rig = k; saveDoodle(list[0].rec); } }; return b; }) : []));
   if (!asleep) wakeUp();
 }
 async function fromSaved(r) { const p = makePup(r.id, await load(r.png), r.rig); p.rec = r; return p; }
@@ -123,16 +125,16 @@ async function party() {
 }
 async function album() {
   const all = (await allSaved()).reverse(), g = $('grid'); g.replaceChildren();
-  if (!all.length) { const p = document.createElement('p'); p.style.cssText = 'grid-column:1/-1;text-align:center;font-size:21px;padding:30px 10px'; p.textContent = 'Nobody here yet. Wake a drawing and it will move in.'; g.append(p); }
+  if (!all.length) { const p = document.createElement('p'); p.style.cssText = 'grid-column:1/-1;text-align:center;font-size:21px;padding:30px 10px'; p.textContent = T.empty; g.append(p); }
   for (const r of all) {
     const c = document.createElement('div'), b = document.createElement('button'), i = document.createElement('img'), x = document.createElement('button'), s = document.createElement('span');
-    c.className = 'c'; i.src = r.png; i.alt = ''; s.textContent = r.id > 40 && r.id < FREE_ID ? WORLDS[r.id - 41].name : byId(r.id).name; b.append(i, s);
+    c.className = 'c'; i.src = r.png; i.alt = ''; s.textContent = nameOf(r.id); b.append(i, s);
     b.onclick = async () => { if (r.id > 40 && r.id < FREE_ID) return placeScene(r); const p = await fromSaved(r); clearPups(); show([p]); };
-    x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Delete ' + s.textContent); let sure = 0; x.onclick = async () => { if (!sure) { sure = 1; x.style.cssText = 'width:auto;padding:0 14px;border-radius:22px;font-size:16px'; x.textContent = 'Delete?'; setTimeout(() => { sure = 0; x.style.cssText = ''; x.textContent = '✕'; }, 2500); return; } if (r.id > 40 && r.id < FREE_ID) delete scenes[r.id - 41]; await removeSaved(r.key); album(); };
+    x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', T.del + ' ' + s.textContent); let sure = 0; x.onclick = async () => { if (!sure) { sure = 1; x.style.cssText = 'width:auto;padding:0 14px;border-radius:22px;font-size:16px'; x.textContent = T.del; setTimeout(() => { sure = 0; x.style.cssText = ''; x.textContent = '✕'; }, 2500); return; } if (r.id > 40 && r.id < FREE_ID) delete scenes[r.id - 41]; await removeSaved(r.key); album(); };
     c.append(b, x); g.append(c);
   }
 }
-async function placeScene(r) { const w = r.id - 41; scenes[w] = await load(r.png); const mine = (await allSaved()).filter(x => x.id < 41 && Math.floor((x.id - 1) / 5) === w).slice(-3); const list = mine.length ? await Promise.all(mine.map(fromSaved)) : [await demoPup(w * 5 + 1)]; clearPups(); show(list, false); $('name').textContent = WORLDS[w].name; }
+async function placeScene(r) { const w = r.id - 41; scenes[w] = await load(r.png); const mine = (await allSaved()).filter(x => x.id < 41 && Math.floor((x.id - 1) / 5) === w).slice(-3); const list = mine.length ? await Promise.all(mine.map(fromSaved)) : [await demoPup(w * 5 + 1)]; clearPups(); show(list, false); $('name').textContent = X.worlds[w]; }
 
 // ---------- camera ----------
 let stream, scanning = 0, lastSeen = 0, steady = 0; const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
@@ -140,8 +142,8 @@ const say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
 async function openCam() { if (stream) return true; try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } } }); video.srcObject = stream; await video.play(); return true; } catch { stream = null; return false; } }
 function stopCam() { scanning++; video.style.display = 'none'; stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
 async function startCam() {
-  const me = ++scanning; steady = 0; lastSeen = performance.now(); say('Show me all four corner squares'); const ok = await openCam(); if (me !== scanning) return;
-  if (!ok) { say('The camera is shut. Tap “Use a photo” at the top.'); return; } video.style.display = 'block'; look4(me);
+  const me = ++scanning; steady = 0; lastSeen = performance.now(); say(T.show4); const ok = await openCam(); if (me !== scanning) return;
+  if (!ok) { say(T.shut); return; } video.style.display = 'block'; look4(me);
 }
 const pixels = (src, w, h, max) => { const s = Math.min(1, max / Math.max(w, h)); grab.width = Math.round(w * s); grab.height = Math.round(h * s); gctx.drawImage(src, 0, 0, grab.width, grab.height); return gctx.getImageData(0, 0, grab.width, grab.height); };
 function look4(me) {
@@ -152,7 +154,7 @@ function look4(me) {
     if (f) { lastSeen = performance.now(); c.strokeStyle = '#ffd75e'; c.lineWidth = 7; c.lineJoin = 'round'; for (const m of f.marks) { c.beginPath(); m.q.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](ox + x * s, oy + y * s)); c.closePath(); c.stroke(); } }
     const good = f && f.marks.length >= 3 && f.err < .006; steady = good ? steady + 1 : 0;
     if (steady >= 3) { const big = pixels(video, video.videoWidth, video.videoHeight, 1920), h = findPage(big); if (h && h.marks.length >= 3) return capture(big, h); }
-    say(good ? 'Hold still…' : f ? `I can see ${f.marks.length} of 4 squares` : performance.now() - lastSeen > 9000 ? 'Try more light, and hold the phone flat above the page' : 'Show me all four corner squares');
+    say(good ? T.hold : f ? fill(T.see, { k: f.marks.length }) : performance.now() - lastSeen > 9000 ? T.light : T.show4);
   }
   setTimeout(() => look4(me), 90);
 }
@@ -164,22 +166,22 @@ async function capture(img, f) {
   clearPups(); const p = makePup(f.id, src); p.paper = paper; p.rec = r; show([p]);
 }
 async function fromPhoto(blob) {
-  say('Looking…'); try {
+  say(T.looking); try {
     const url = URL.createObjectURL(blob), im = await load(url); let f, px; // <img> applies the photo's own rotation
     for (const size of [1920, 1200, 2600]) { px = pixels(im, im.naturalWidth, im.naturalHeight, size); f = findPage(px); if (f && f.marks.length >= 3 && f.err < .01) break; f = null; } URL.revokeObjectURL(url);
-    if (f) capture(px, f); else say('I could not find the corner squares. Try a flatter photo in good light.');
-  } catch { say('That picture would not open. Try another one.'); }
+    if (f) capture(px, f); else say(T.nofind);
+  } catch { say(T.noopen); }
 }
 
 // ---------- filming ----------
 let rec, clip;
-const gate = () => new Promise(ok => { const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4), d = $('gate'); $('sum').textContent = `To save the film, what is ${a} × ${b}?`; $('ans').value = ''; d.showModal(); d.onclose = () => ok(d.returnValue === 'yes' && +$('ans').value === a * b); d.returnValue = 'no'; });
+const gate = () => new Promise(ok => { const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4), d = $('gate'); $('sum').textContent = fill(T.sum, { a, b }); $('ans').value = ''; d.showModal(); d.onclose = () => ok(d.returnValue === 'yes' && +$('ans').value === a * b); d.returnValue = 'no'; });
 function stopFilm() { if (rec?.state === 'recording') rec.stop(); }
 function film() {
-  if (rec?.state === 'recording') return stopFilm(); if (!stage.captureStream || !window.MediaRecorder) { $('hint').textContent = 'This browser cannot film'; return setTimeout(() => $('hint').textContent = '', 2500); }
+  if (rec?.state === 'recording') return stopFilm(); if (!stage.captureStream || !window.MediaRecorder) { $('hint').textContent = T.nofilm; return setTimeout(() => $('hint').textContent = '', 2500); }
   const s = stage.captureStream(30); tap?.stream.getAudioTracks().forEach(t => s.addTrack(t)); const type = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); const parts = []; rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 5e6 });
-  const label = $('rec').lastElementChild; label.textContent = 'Stop'; $('rec').setAttribute('aria-pressed', 'true'); const end = setTimeout(stopFilm, 8000); rec.ondataavailable = e => parts.push(e.data);
-  rec.onstop = async () => { clearTimeout(end); s.getVideoTracks().forEach(t => t.stop()); label.textContent = 'Film it'; $('rec').setAttribute('aria-pressed', 'false'); if (screen !== 'play' || !parts.length) return; clip = new Blob(parts, { type }); if (!await gate()) return; const file = new File([clip], 'my-doodle.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }); const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
+  const label = $('rec').lastElementChild; label.textContent = T.stop; $('rec').setAttribute('aria-pressed', 'true'); const end = setTimeout(stopFilm, 8000); rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = async () => { clearTimeout(end); s.getVideoTracks().forEach(t => t.stop()); label.textContent = T.film; $('rec').setAttribute('aria-pressed', 'false'); if (screen !== 'play' || !parts.length) return; clip = new Blob(parts, { type }); if (!await gate()) return; const file = new File([clip], 'my-doodle.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }); const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
   rec.start();
 }
 
@@ -190,8 +192,9 @@ $('party').onclick = $('party2').onclick = () => { audio(); party(); }; $('file'
 $('jump').onclick = () => { pups.forEach((p, i) => setTimeout(() => p.jump = 1, i * 90)); tone(220, 0, .35, 'sine', .8, 700); }; $('twirl').onclick = () => { pups.forEach(p => p.twirl = 1); tone(500, 0, .8, 'sine', .5, 1400); };
 $('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', soundOn); }; $('rec').onclick = film;
 $('room').onclick = async () => { if (room) { room = false; stopCam(); } else room = await openCam(); $('room').setAttribute('aria-pressed', room); if (!room && !stream) $('hint').textContent = ''; };
-$('wipe').onclick = async () => { const b = $('wipe'); if (b.dataset.sure) { memory.clear(); await store('readwrite', s => s.clear()); for (const k in scenes) delete scenes[k]; b.textContent = 'All gone'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = 'Tap again to delete everything'; } };
-if (BOOK_URL) { $('buyA').href = BOOK_URL; $('buy').hidden = false; }
+$('wipe').onclick = async () => { const b = $('wipe'); if (b.dataset.sure) { memory.clear(); await store('readwrite', s => s.clear()); for (const k in scenes) delete scenes[k]; b.textContent = T.gone; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = T.sure; } };
+$('lang').onchange = e => { location.href = e.target.value; };
+const shop = BOOK_URL[document.documentElement.lang]; if (shop) { $('buyA').href = shop; $('buy').hidden = false; }
 
 const touch = new Map(); let held, pinch;
 stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); if (!pups.length) return; if (!pups[0].woken) return wakeUp(); held = pups.reduce((a, b) => Math.hypot(b.x - e.clientX, b.y - e.clientY) < Math.hypot(a.x - e.clientX, a.y - e.clientY) ? b : a); held.moved = 0; look = [e.clientX, e.clientY]; if (touch.size === 2) { const [a, b] = [...touch.values()]; pinch = [Math.hypot(a[0] - b[0], a[1] - b[1]), held.k]; } });
@@ -202,4 +205,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && scr
 resize(); requestAnimationFrame(frame);
 allSaved().then(a => a.forEach(async r => { if (r.id > 40 && r.id < FREE_ID) scenes[r.id - 41] = await load(r.png); }));
 if (location.hash === '#scan') go('cam'); else home();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register(new URL('sw.js', import.meta.url)).catch(() => { });
