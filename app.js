@@ -200,7 +200,9 @@ const touch = new Map(); let held, pinch;
 stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); if (!pups.length) return; if (!pups[0].woken) return wakeUp(); held = pups.reduce((a, b) => Math.hypot(b.x - e.clientX, b.y - e.clientY) < Math.hypot(a.x - e.clientX, a.y - e.clientY) ? b : a); held.moved = 0; look = [e.clientX, e.clientY]; if (touch.size === 2) { const [a, b] = [...touch.values()]; pinch = [Math.hypot(a[0] - b[0], a[1] - b[1]), held.k]; } });
 stage.addEventListener('pointermove', e => { const q = touch.get(e.pointerId); look = [e.clientX, e.clientY]; if (!q || !held) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; touch.set(e.pointerId, [e.clientX, e.clientY]); held.moved += Math.hypot(dx, dy); if (touch.size === 2 && pinch) { const [a, b] = [...touch.values()]; held.k = Math.max(.3, Math.min(2.2, pinch[1] * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch[0])); } else if (screen === 'play' && held.moved > 8) { held.x = Math.max(40, Math.min(W - 40, held.x + dx)); held.y = Math.max(60, Math.min(H - 60, held.y + dy)); } });
 for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => { touch.delete(e.pointerId); if (touch.size < 2) pinch = null; if (held && held.moved < 10 && !touch.size) { held.jump = held.jump || 1; tone(260, 0, .3, 'sine', .8, 620); } if (!touch.size) { held = null; setTimeout(() => look = null, 900); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'cam') go('home'); });
+// Phones hide the page for a moment (permission prompts, app switches, a code opened from another app): let go of the camera, then pick it up again.
+document.addEventListener('visibilitychange', () => { if (screen !== 'cam') return; if (document.hidden) stopCam(); else startCam(); });
+addEventListener('hashchange', () => { if (location.hash === '#scan') go('cam'); });
 
 resize(); requestAnimationFrame(frame);
 allSaved().then(a => a.forEach(async r => { if (r.id > 40 && r.id < FREE_ID) scenes[r.id - 41] = await load(r.png); }));
